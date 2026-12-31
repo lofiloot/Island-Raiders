@@ -13,7 +13,7 @@ button{pointer-events:auto;min-height:46px;min-width:44px;font:inherit;cursor:po
 button:hover{border-color:#ffcd85}button:active,.gold{color:#19283a;background:#ffcf80}button:disabled{opacity:.58}
 nav button{height:clamp(50px,8vh,76px);min-width:clamp(48px,8vw,110px)}
 #l,#r{font-size:21px}
-#act,#stats+button,#form{margin-left:auto}
+#act,#stats+button,#form,#build{margin-left:auto}
 #hint{position:fixed;top:63px;left:50%;transform:translateX(-50%);color:#ffdc92;width:max-content;max-width:97%;text-align:center;pointer-events:none;font-size:13px;padding:5px 10px}
 section{display:grid;place-content:center;background:#07142a85}
 article{width:min(94vw,600px);max-height:94dvh;overflow:auto;text-align:center;padding:14px;touch-action:pan-y;border-color:#d6aa69}
@@ -31,7 +31,7 @@ p{font-weight:400;margin:8px}
 <canvas id=c></canvas>
 <header><div id=stats></div><button id=pause>Ⅱ Menu</button></header>
 <div id=hint></div>
-<nav><button id=l>◀</button><button id=r>▶</button><button id=form></button><button id=orders>Orders</button><button id=act class=gold></button></nav>
+<nav><button id=l>◀</button><button id=r>▶</button><button id=build>Build</button><button id=form></button><button id=orders>Orders</button><button id=act class=gold></button></nav>
 <section id=menu hidden><article id=box></article></section>
 <script>
 const $=id=>document.getElementById(id),ctx=c.getContext('2d'),key='island-v2'
@@ -100,7 +100,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{say('Stora
 function start(race,old){
  s={...team(race,0),roster:['Guard','Spear','Archer','Sword'],budget:100,round:0,wins:0,form:0}
  if(old){s.gold=old.gold*10;s.level=old.level;s.roster=Array(old.guards).fill('Guard').concat(Array(old.bows).fill('Archer'));s.wins=old.wins}
- x=375;game=null;save();closePanel();say('Walk right to the portal • Raid to earn gold')
+ placing=null;s.layout=initial();x=375;game=null;save();closePanel();say('Walk right to the portal • Raid to earn gold')
 }
 function panel(title,body,options,back='Close'){
  release();actions=options.map(o=>o[1])
@@ -118,29 +118,84 @@ function settings(){
  panel('Campaign',s.race+' · '+s.wins+' keeps taken · '+s.gold+' gold',[['Resume',closePanel],['How to play',help],['Sound '+(muted?'off':'on'),()=>{muted=!muted;settings()}],['Zoom −',()=>{magnify(.85);closePanel()}],['Zoom +',()=>{magnify(1.18);closePanel()}],['New campaign',()=>panel('Replace save?','Choosing another people replaces your progress.',[['Choose people',choose]])]],'')
 }
 function help(){
- panel('Field guide','Walk with ◀ ▶ or A / D. Shift to sprint. E or Space interacts. Pinch or scroll to zoom. Esc pauses.<br><br>At home, visit each banner. Raid through the right portal. Follow your line to keep it moving. Hold Orders or tap it for commands 1–6. F changes formation. Tap a target to direct siege fire.<br><br>Break outposts to dispatch gold carriers. Protect them until they reach the portal. Take the keep for the treasury. Retreat keeps delivered gold. Fallen troops recover at home. Every third victory triggers a home defence.',[])
+ panel('Field guide','Walk with ◀ ▶ or A / D. Shift to sprint. E or Space interacts. Pinch or scroll to zoom. Esc pauses.<br><br>Use Build (B) to buy or rearrange. Walk or tap land then Place. Visit Infantry, Range, Workshop or Forge to spend gold. Raid through the right portal. Follow your line to keep it moving. Hold Orders or tap it for commands 1–6. F changes formation. Tap a target to direct siege fire.<br><br>Break outposts to dispatch gold carriers. Protect them until they reach the portal. Take the keep for the treasury. Retreat keeps delivered gold. Fallen troops recover at home. Every third victory triggers a home defence.',[])
 }
-const sites=[[125,'Forge'],[375,'Recruit'],[625,'Siege'],[875,'Build'],[1125,'Portal']]
-const near=()=>sites.find(([a])=>Math.abs(a-x)<100)?.[1]
+const facilities={Infantry:[0,140],Range:[45,105],Forge:[60,135],Workshop:[80,160]}
+const initial=()=>[{k:'Keep',x:130},{k:'Infantry',x:375}]
+const site=k=>s.layout.find(b=>b.k===k)
+const width=k=>facilities[k]||['Keep','Archer tower','Watchtower'].includes(k)?54:29
+let placing=null
+function migrate(){
+ if(s.layout)return
+ s.layout=initial()
+ // Preserve access to buildings that came free in the prototype.
+ for(let [i,k] of ['Range','Forge','Workshop',...s.walls].entries())s.layout.push({k,x:500+i*110})
+ if(s.job)s.job.x=500+(3+s.walls.length)*110
+ save()
+}
+function nearest(){
+ return s.layout.filter(b=>Math.abs(x-b.x)<width(b.k)+23).sort((a,b)=>Math.abs(x-a.x)-Math.abs(x-b.x))[0]
+}
+const near=()=>x>=1540?'Portal':nearest()?.k
 function shop(k){
- let list=k==='Forge'?['Forge']:k==='Recruit'?types.slice(0,4):k==='Siege'?siege:walls
- let opts=list.map(n=>[n+' · '+price(s,n),()=>{if(forts[n]&&s.job){closePanel();say('Finish current construction first');return}
- if(buy(s,n)){
- if(forts[n]){s.job={kind:s.walls.pop(),left:4};closePanel();say('Builders at work • '+n)}
- else shop(k)
- save();tone(740)}else{say('Check gold, wall slots or troop capacity');closePanel()}},n==='Forge'?'Improve troop HP and damage':units[n]?'Owned '+s.roster.filter(v=>v===n).length:'Built '+s.walls.filter(v=>v===n).length])
- if(k==='Build'&&s.walls.length)opts.push(['Remove last',()=>panel('Dismantle '+s.walls.at(-1)+'?','No gold refunded.',[['Dismantle',()=>{s.walls.pop();s.seats=Math.min(s.seats,s.walls.filter(v=>v==='Archer tower').length);save();shop(k)}]],'Cancel')])
- if(k==='Build')opts.push(['Tower crew',()=>{s.seats=(s.seats+1)%(1+Math.min(s.walls.filter(n=>n==='Archer tower').length,s.roster.filter(n=>n==='Archer').length));save();shop(k)},s.seats+' assigned • tap to cycle'])
- panel(k,s.gold+' gold · '+s.roster.length+' troops · '+s.walls.length+'/7 defences · Forge '+s.level,opts)
+ let list={Infantry:types.slice(0,3),Range:['Archer'],Forge:['Forge'],Workshop:siege}[k]
+ let opts=list.map(n=>[n+' · '+price(s,n),()=>{
+ if(buy(s,n)){save();tone(740);shop(k)}
+ else{say('Check gold or troop capacity');closePanel()}
+ },n==='Forge'?'Upgrade troop health and damage':'Owned '+s.roster.filter(v=>v===n).length])
+ panel(k,s.gold+' gold · '+s.roster.length+' troops · Forge level '+s.level,opts)
+}
+function design(){
+ if(placing){placing=null;until=0;return}
+ if(s.job)return say('Wait for construction to finish')
+ let options=s.layout.map(b=>['Move '+b.k,()=>preview(b.k,0,b),'At '+b.x])
+ let crewMax=Math.min(s.walls.filter(n=>n==='Archer tower').length,s.roster.filter(n=>n==='Archer').length)
+ if(crewMax)options.unshift(['Tower crew',()=>{s.seats=(s.seats+1)%(crewMax+1);save();design()},s.seats+' assigned • tap to cycle'])
+ let offers=[]
+ for(let [k,desc] of [['Range','Recruit archers'],['Forge','Upgrade troops'],['Workshop','Build siege engines']]){
+ if(!site(k))offers.push([k,facilities[k][0],desc])
+ }
+ if(s.walls.length<7)for(let k of walls)offers.push([k,price(s,k),'Defence'])
+ let buttons=offers.map(([k,cost,desc])=>[k+' · '+cost,s.gold>=cost?()=>preview(k,cost):null,desc])
+ buttons.unshift(['Rearrange',()=>panel('Base layout','Move any building for free.',options),'Move or staff towers'])
+ let here=nearest()
+ if(here&&walls.includes(here.k))buttons.unshift(['Remove '+here.k,()=>panel('Dismantle?','No gold refunded.',[['Remove',()=>{
+ s.layout.splice(s.layout.indexOf(here),1);syncWalls();save();closePanel()
+ }]],'Cancel')])
+ panel('Build',s.gold+' gold · '+s.walls.length+'/7 defences · Invaders enter from the right',buttons)
+}
+function syncWalls(){
+ s.walls=s.layout.filter(b=>walls.includes(b.k)).map(b=>b.k)
+ s.seats=Math.min(s.seats,s.walls.filter(k=>k==='Archer tower').length)
+}
+function preview(k,cost,source){
+ placing={k,cost,source}
+ if(source)x=source.x
+ closePanel()
+}
+function valid(){
+ let w=width(placing.k),p=Math.round(x)
+ return p>=w+10&&p<=1440-w&&s.layout.every(b=>b===placing.source||Math.abs(p-b.x)>=w+width(b.k))
+}
+function place(){
+ if(!valid())return
+ let {k,cost,source}=placing
+ if(source)source.x=Math.round(x)
+ else{
+ s.gold-=cost
+ s.job={kind:k,x:Math.round(x),left:4}
+ }
+ placing=null;save();tone(680);say(source?'Moved '+k:'Building '+k)
 }
 function interact(){
  if(game){panel('Withdraw?','Keep only the gold already delivered.',[['Retreat',()=>command(4)]],'Stay');return}
+ if(placing)return place()
  let k=near()
  if(k==='Portal'){
  if(s.job)return say('Wait for the builders to finish')
  let t=opponent(!!s.inbound)
  panel(s.inbound?'Defend home':'Cross the sea',t.race+' · '+t.role+'<br>'+ (s.inbound?'Hold your keep.':'Break their keep and bring home gold.')+(s.walls.includes('Watchtower')?'<br>Scout report · '+t.roster.join(', '):''),[[s.inbound?'Stand ready':'Enter portal',()=>battle(!!s.inbound)]])
- }else if(k)shop(k);else say('Walk closer to a banner')
+ }else if(facilities[k])shop(k);else design()
 }
 const commands=['Advance','Hold','Follow','Charge','Retreat','Regroup'],forms=['Line','Shield wall','Rush','Protect']
 function command(i){
@@ -160,8 +215,8 @@ function wheel(){
 }
 function cycle(){s.form=(s.form+1)%4;if(game&&s.form===2)game.timer=0;save();say(forms[s.form])}
 function make(t,k,d,pos){
- let r=races[t.race],fort=!!forts[k],gear=siege.includes(k),bow=k==='Archer',rock=['Catapult','Trebuchet'].includes(k)
- let [,life,power,range]=fort?forts[k]:units[k]
+ let r=races[t.race],fort=!!(forts[k]||facilities[k]),gear=siege.includes(k),bow=k==='Archer',rock=['Catapult','Trebuchet'].includes(k)
+ let [,life,power,range]=fort?(forts[k]||facilities[k]):units[k]
  let bonus=1+.13*(t.level-1)
  let max=Math.round(life*(fort?r.build||1:bonus*(gear?1:r.life||1)))
  return {k,d,x:pos,hp:max,max,fort,gear,bow,rock,r,cd:0,flash:0,
@@ -169,17 +224,17 @@ function make(t,k,d,pos){
  speed:(gear?43:84)*(r.speed||1)}
 }
 function battle(defense){
- closePanel();selected=null;hp=60;x=defense?450:110
- let t=opponent(defense),front=defense?545:195
+ closePanel();selected=null;hp=60;x=defense?site('Keep').x+45:110
+ let t=opponent(defense),front=defense?Math.min(1410,x+115):195
  game={defense,t,front,anchor:front,order:defense?1:0,timer:0,actors:[],shots:[],bags:[],bank:0,time:0}
  for(let [side,d] of [[s,1],[t,-1]]){
  let defending=defense===(d===1),crew=side.seats
  let army=side.roster.map(k=>make(side,k,d,d===1?front:1510))
  if(defending){
- let base=d===1?80:1580
- game.actors.push(make(side,'Keep',d,base))
- side.walls.forEach((k,i)=>{
- let wall=make(side,k,d,base+d*(115+i*59))
+ // Battle actors own all damage. The saved island stores only type and position.
+ let structures=d===1?s.layout:[{k:'Keep',x:1580},...side.walls.map((k,i)=>({k,x:1465-i*59}))]
+ structures.forEach(({k,x:pos})=>{
+ let wall=make(side,k,d,pos)
  game.actors.push(wall)
  if(k==='Archer tower'&&crew>0){
  let a=army.find(u=>u.bow&&!u.tower)
@@ -202,7 +257,7 @@ function finish(result){
  s.gold+=bank
  }else s.inbound=result==='Retreat'
  if(result!=='Retreat')s.budget=Math.max(80,Math.round(s.budget*(won?1.2:.8)))
- if(result!=='Retreat')s.round++;save();game=null;x=375;hp=60;until=0;selected=null
+ if(result!=='Retreat')s.round++;save();game=null;x=site("Infantry").x;hp=60;until=0;selected=null
  tone(won?870:165)
  panel(result,t.race+' '+t.role+' · '+bank+' gold recovered.<br>Army restored.'+(s.inbound?' Invaders spotted! Prepare defences and visit the portal.':''),[['Return home',closePanel]],'')
 }
@@ -354,7 +409,7 @@ const skin={Orc:'#859741',Goblin:'#96db69',Dwarf:'#d5885c',Wolfkin:'#b8c5cf',Rat
 function drawUnit(u){
  let a=u.x,b=y,bad=u.d<0,color=bad?'#ef6759':'#63ead2'
  if(u.fort){
- if(['Keep','Depot','Archer tower','Watchtower'].includes(u.k))tower(a,u.k,bad)
+ if(facilities[u.k]||['Keep','Depot','Archer tower','Watchtower'].includes(u.k))tower(a,u.k,bad)
  else if(u.k==='Trench')rect(a-25,b-3,50,16,'#1a1e31')
  else{
  let high=u.max>100?72:38
@@ -384,13 +439,24 @@ function drawUnit(u){
  }
  if(selected===u)label('▼',a,b-105)
 }
+// A full-island strip keeps distant sites accessible on narrow screens.
+function overview(){
+ let left=W*.08,w=W*.84,top=Math.min(y+24,H-92/scale)
+ rect(left,top,w,18,'#0b2038')
+ for(let b of s.layout){
+ if(b===placing.source)continue
+ rect(left+w*(b.x-width(b.k))/1670,top+3,w*width(b.k)*2/1670,12,b.k==='Keep'?'#ffd078':'#70b7c0')
+ }
+ rect(left+w*1440/1670,top,w*230/1670,18,'#965989')
+ rect(left+w*x/1670-2,top-4,5,26,valid()?'#8ffcc9':'#ff6b60')
+}
 function draw(){
  scale=Math.min(innerHeight/385,innerWidth/375,2)*zoom
  W=innerWidth/scale;H=innerHeight/scale
  if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}
  ctx.setTransform(scale,0,0,scale,0,0)
  y=H*.69;cam=x-W*.41
- let away=!!game
+ let away=!!game&&!game.defense
  let sky=ctx.createLinearGradient(0,0,0,y)
  sky.addColorStop(0,away?'#302045':'#214e77');sky.addColorStop(.71,away?'#dc646a':'#f89c87');sky.addColorStop(1,'#ffe394')
  rect(0,0,W,H,sky);disc(W*.73,y*.45,42,'#ffdfa4')
@@ -405,7 +471,7 @@ function draw(){
  rect(0,y-35,W,H,'#245570')
  for(let i=0;i<100;i++)rect((i*137+clock*9)%W,y-30+(i*53)%(H-y+30),26,2,'#68c4bd66')
  ctx.save();ctx.translate(-cam,0)
- let end=away?1670:1220
+ let end=1670
  rect(0,y,end,48,'#332940');rect(0,y,end,13,'#986254');rect(0,y,end,6,'#90bf68')
  for(let i=0;i<end;i+=19)rect(i,y+38,19,Math.sin(i)*14+18,'#332940')
  for(let i=45;i<end;i+=67){
@@ -416,21 +482,30 @@ function draw(){
  rect(i-w+3,y-h-24+j*10,w*2,14,away?'#402f49':'#1b4551')
  }
  }
- let portal=away?(game.defense?1630:35):1125
+ let portal=game&&!game.defense?35:1630
  disc(portal,y-45,43,'#432865');disc(portal,y-45,36,'#ab75ff');disc(portal,y-45,31,'#282146')
  for(let i=0;i<16;i++)disc(portal+35*Math.cos(clock+i*.4),y-45+35*Math.sin(clock+i*.4),2,'#eff')
  label(away?'Portal':s?.inbound?'Defend':'Raid →',portal,y-103)
  if(game){
- for(let u of game.actors)if(u.hp>0&&u.fort)drawUnit(u)
+ for(let u of game.actors)if(u.fort){
+ if(u.hp>0)drawUnit(u)
+ else for(let i=-3;i<=3;i++)rect(u.x+i*7,y-6-(i*i%5),7,10,'#544254')
+ }
  for(let u of game.actors)if(u.hp>0&&!u.fort)drawUnit(u)
  for(let z of game.shots)if(z.x!=null){if(z.stone)disc(z.x,y-z.y,7,'#31364b');else rect(z.x-6,y-z.y,z.bolt?22:13,3,'#fff5be')}
  for(let b of game.bags){actor({...b,max:25});if(b.full)disc(b.x,y-37,10,'#fdbe43')}
  }else{
- for(let [a,k] of sites.slice(0,4))tower(a,k)
- s?.roster.forEach((k,i)=>actor({x:485+Math.sin(clock*.65+i)*42,bow:k==='Archer'}))
- s?.walls.forEach((k,i)=>drawUnit(make(s,k,1,937+23*i)))
+ if(s){
+ for(let b of s.layout)if(b!==placing?.source)drawUnit(make(s,b.k,1,b.x))
+ s.roster.forEach((k,i)=>actor({x:site('Infantry').x+70+Math.sin(clock*.65+i)*42,bow:k==='Archer'}))
+ if(placing){
+ let w=width(placing.k)
+ ctx.globalAlpha=.62;drawUnit(make(s,placing.k,1,x));ctx.globalAlpha=1
+ rect(x-w,y+3,w*2,7,valid()?'#88ffbd':'#ff6654')
+ }
+ }
  if(s?.job){
- let a=937+23*s.walls.length
+ let a=s.job.x
  rect(a-18,y-6,36,6,'#a16a40');rect(a-18,y-60,36*(1-s.job.left/4),5,'#fbd289')
  actor({x:a-15});rect(a-4,y-33+Math.sin(clock*14)*9,14,8,'#bfcad2')
  }
@@ -438,6 +513,7 @@ function draw(){
  actor({x,hp,max:60},false,true)
  for(let j=0;j<24;j++)disc(cam+(j*251+clock*11)%W,y-22-17*Math.sin(j+clock),1,'#ffe8ac')
  ctx.restore()
+ if(placing)overview()
  if(game&&s.round%3===2)for(let i=0;i<105;i++)rect((i*137+6000-clock*42%3000)%W,(clock*304+i*73)%H,1,9,'#b5d8ed80')
 }
 const keys=new Set(),points=new Map()
@@ -448,6 +524,12 @@ for(let b of [l,r]){
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(b.id)
 }
 c.onpointerdown=e=>{
+ if(placing){
+ let tap=e.clientX/scale
+ let onMap=Math.abs(e.clientY/scale-Math.min(y+24,H-92/scale)-9)<21
+ x=clamp(onMap?(tap/W-.08)*1670/.84:cam+tap,30,1630)
+ return
+}
  c.setPointerCapture(e.pointerId);points.set(e.pointerId,e.clientX)
  if(game&&points.size===1){
  let p=e.clientX/scale+cam
@@ -464,16 +546,18 @@ c.onpointerup=c.onpointercancel=e=>points.delete(e.pointerId)
 c.onwheel=e=>magnify(e.deltaY>0?.91:1.1)
 $('pause').onclick=settings;$('form').onclick=cycle;orders.onpointerdown=e=>{e.preventDefault();wheel()}
 orders.onclick=()=>{if(menu.hidden)wheel()}
-act.onclick=interact
+act.onclick=interact;$('build').onclick=design
 onblur=release
 onkeyup=e=>keys.delete(e.code)
 onkeydown=e=>{
  if(!s)return
+ if(e.code==='Escape'&&placing&&menu.hidden){design();return}
  if(e.code==='Escape'){if(menu.hidden)settings();else closePanel();return}
  if(!menu.hidden)return
  e.preventDefault();keys.add(e.code)
  if(e.repeat)return
  if(['KeyE','Space'].includes(e.code))interact()
+ if(e.code==='KeyB'&&!game)design()
  if(e.code==='KeyF')cycle()
  if(/Digit[1-6]/.test(e.code))command(Number(e.key)-1)
 }
@@ -483,10 +567,10 @@ function frame(ms){
  clock+=dt
  if(s.job&&!game){
  s.job.left-=dt
- if(s.job.left<=0){s.walls.push(s.job.kind);say(s.job.kind+' completed');delete s.job;save();tone(680)}
+ if(s.job.left<=0){s.layout.push({k:s.job.kind,x:s.job.x});syncWalls();say(s.job.kind+' completed');delete s.job;save();tone(680)}
  }
  let dir=Number(keys.has('r')||keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('l')||keys.has('ArrowLeft')||keys.has('KeyA'))
- x=clamp(x+dir*dt*(keys.has('ShiftLeft')?265:170),30,game?1630:1190)
+ x=clamp(x+dir*dt*(keys.has('ShiftLeft')?265:170),30,1630)
  if(game){
  let block=game.actors.find(a=>a.hp>0&&a.d===-1&&a.fort&&!['Trench','Depot'].includes(a.k)&&Math.abs(a.x-x)<14)
  if(block)x=block.x-14
@@ -495,14 +579,20 @@ function frame(ms){
  }
  if(s){
  stats.textContent=game?'♥ '+Math.max(0,Math.ceil(hp))+' · '+game.actors.filter(a=>a.d===1&&!a.fort&&a.hp>0).length+' troops · '+game.bank+' gold':s.race+' · '+s.gold+' gold · '+s.roster.length+' troops'
- hint.textContent=clock<until?msg:game?commands[game.order]+' · '+game.t.race+' '+game.t.role+(game.defense? ' · Hold '+Math.ceil(180-game.time)+'s':' · Keep →'):s.inbound?'Invasion! Prepare, then go right →':'← Forge · Recruit · Siege · Build · Portal →'
+ hint.textContent=clock<until?msg:game?commands[game.order]+' · '+game.t.race+' '+game.t.role+(game.defense? ' · Hold '+Math.ceil(180-game.time)+'s':' · Keep →'):s.inbound?'Invasion! Prepare, then go right →':'Build anywhere · Portal →'
+ $('build').hidden=!!game
+ $('build').textContent=placing?'Cancel':'Build'
+ if(placing)hint.textContent=placing.k+' · Walk or tap land · '+(valid()?'Ready':'Needs space')
  $('form').hidden=orders.hidden=!game
  $('form').textContent=forms[s.form]
- act.textContent=game?'Retreat':near()||'Move closer'
+ act.disabled=!!placing&&!valid()
+ act.hidden=!game&&!placing&&!facilities[near()]&&near()!=='Portal'
+ act.textContent=placing?'Place':game?'Retreat':near()||'Layout'
  }
  draw();requestAnimationFrame(frame)
 }
 try{s=JSON.parse(localStorage.getItem(key));if(!s){let old=JSON.parse(localStorage.getItem('raiders1'));if(old)start(old.race,old)}}catch{}
 if(!s)choose()
+else{migrate();x=site('Infantry').x}
 requestAnimationFrame(frame)
 </script>

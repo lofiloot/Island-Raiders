@@ -12,7 +12,7 @@ with sync_playwright() as p:
     page.keyboard.down('d')
     page.wait_for_function('x > 400')
     page.keyboard.up('d')
-    page.evaluate('x=1125')
+    page.evaluate('x=1615')
     page.tap('#act')
     page.get_by_text('Enter portal').tap()
     page.tap('#orders')
@@ -33,14 +33,32 @@ with sync_playwright() as p:
       }
       battle(false);hp=0;step(.04)
       if(s.budget!==96)throw Error('loss')
-      start('Human');s.gold=400;shop('Build')
+      start('Human');s.gold=400;design()
     }""")
     page.get_by_text('Archer tower', exact=False).first.tap()
+    page.wait_for_function('act.disabled && s.gold===400')
+    page.touchscreen.tap(653,195)
+    page.wait_for_function('!act.disabled')
+    page.tap('#act')
     page.evaluate('s.job.left=.05')
     page.wait_for_function('s.walls.length===1')
     page.reload()
     assert page.evaluate("s.gold===348 && s.walls[0]==='Archer tower'")
     print(page.evaluate("""()=>{
+      if(Math.abs(site('Archer tower').x-678)>5)throw Error('tower placement')
+      preview('Infantry',0,site('Infantry'));x=550;place()
+      if(s.gold!==348||site('Infantry').x!==550)throw Error('move')
+      for(let result of ['Victory','Defeat','Retreat']){
+        let initialState=JSON.stringify(s.layout)
+        battle(true)
+        for(let b of s.layout){
+          let a=game.actors.find(u=>u.d===1&&u.k===b.k&&u.x===b.x)
+          if(!a||a.hp!==a.max)throw Error('layout mismatch')
+          damage(a,99999)
+        }
+        draw();finish(result)
+        if(JSON.stringify(s.layout)!==initialState)throw Error('damage persisted')
+      }
       muted=true;s.seats=1;s.inbound=true;battle(true)
       if(!game.actors.some(a=>a.tower))throw Error('no tower crew')
       for(let i=0;i<3000&&game;i++)step(.04)

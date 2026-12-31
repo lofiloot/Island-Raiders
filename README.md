@@ -24,9 +24,13 @@ Every third raid victory brings an invasion. Prepare at home before visiting the
 
 ## Settlement
 
-Walk left for the forge, then right for recruiting, siege equipment, construction and the portal. The forge improves troop health and damage. Guard shields intercept arrows, swords counter spears and braced spears punish charges. Formation order is automatic. Use Shield wall to improve blocking or Protect to surround the commander.
+New campaigns start with a Keep and Infantry barracks. The portal stays on the right. Use **Build** (B) to buy a Range (45 gold), Forge (60), Workshop (80) or defences. Walk, tap the ground or tap the island strip to position the preview. Green means the site is clear. Choose **Place** to pay and start construction. The purple shore is reserved for invading troops. Use **Build → Rearrange** to move any structure for free or assign archers to towers. Stand beside a defence to remove it from Build without a refund.
 
-Builders erect up to seven defences. Use Tower crew in Build to assign existing archers. Empty archer towers cannot shoot. Watchtowers reveal enemy composition. Trenches slow attackers, spikes retaliate and walls block movement. Gates admit allies. Remove the last defence to change the layout.
+Visit Infantry to recruit melee troops, the Range for archers and the Workshop for siege equipment. Older campaigns keep their facilities and defences. Each invasion uses the saved layout. All structures return at full health after victory, defeat or retreat.
+
+The forge improves troop health and damage. Guard shields intercept arrows, swords counter spears and braced spears punish charges. Formation order is automatic. Use Shield wall to improve blocking or Protect to surround the commander.
+
+Builders erect up to seven defences. Use Tower crew in Rearrange to assign existing archers. Empty archer towers cannot shoot. Watchtowers reveal enemy composition. Trenches slow attackers, spikes retaliate and walls block movement. Gates admit allies.
 
 Rams break structures. Ladders and siege towers let nearby infantry bypass walls. Mantlets absorb missiles. Ballista bolts pierce troops. Catapults and trebuchets throw rocks with splash damage, including friendly fire, and cannot fire inside their minimum range. Equipment comes with a dedicated operator and moves slowly.
 
