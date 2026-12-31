@@ -1,0 +1,198 @@
+<!doctype html>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Island Raiders</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#112338;color:ivory;font: bold 15px system-ui;overflow:hidden}
+canvas,section{position:fixed;inset:0;width:100%;height:100%}
+section{display:grid;place-content:center;text-align:center;background:#0f193878}
+article{background:#15263ef5;border:1px solid #dfa960;padding:clamp(12px,4vh,36px);border-radius:18px;width:min(94vw,430px)}
+h1{font: bold clamp(28px,7vh,46px) Georgia;color:#ffd78b;margin:8px 0}
+small{letter-spacing:3px;color:#75e4ce}
+p{line-height:1.5;font-weight:400}
+button{font:inherit;background:#173048ed;border:1px solid #80b9bd;color:ivory;border-radius:14px;padding:0 14px;min-height:50px;box-shadow:0 4px #08182b}
+button:active,.gold{background:#ffd183;color:#20233a;border-color:#ffedb0}
+nav,header{position:fixed;left:3%;right:3%;display:flex;align-items:center;gap:7px}
+nav{bottom:max(16px,env(safe-area-inset-bottom))}
+nav button{height:60px;font-size:22px;min-width:58px}
+#act{margin-left:auto;font-size:15px}
+header{top:10px;justify-content:space-between}
+#stats,#hint{background:#12223ee6;padding:10px;border-radius:12px;font-size:13px}
+#hint{position:fixed;top:65px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;text-align:center;color:#ffdf98}
+</style>
+<canvas id=c></canvas>
+<header><span id=stats></span><button id=sound>Sound on</button></header>
+<div id=hint></div>
+<nav><button id=l>◀</button><button id=r>▶</button><button class=gold id=act></button></nav>
+<section id=menu><article><small>✦ &nbsp; THE SHATTERED SEA &nbsp; ✦</small><h1>Island Raiders</h1><p>Lead your warband through the rift. Only your troops can fight. Plunder rival keeps to grow your island.</p><button onclick="start('Human')">Human<br>Strong guards</button> <button onclick="start('Goblin')">Goblin<br>Fast bows</button></article></section>
+<script>
+const ctx=c.getContext('2d'),saveKey='raiders1'
+let s,away=false,x=310,hp,army=[],foes=[],shots=[],advance=false,front,clock=0,last=0,left=false,right=false,ac,muted=false,msg='',until=0,W,H,y,cam
+function save(){try{localStorage.setItem(saveKey,JSON.stringify(s))}catch{}}
+function start(race){
+ s={race,gold:6,guards:1,bows:1,level:1,wins:0}
+ save(); menu.style.display='none';tone(520)
+}
+try{let data=JSON.parse(localStorage.getItem(saveKey));if(data){s=data;menu.style.display='none'}}catch{}
+function tone(f){
+ if(muted)return
+ ac??=new AudioContext()
+ let o=ac.createOscillator(),g=ac.createGain()
+ o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.45,ac.currentTime+.17)
+ g.gain.value=.13;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.2)
+ o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.21)
+}
+sound.onclick=()=>{muted=!muted;sound.textContent=muted?'Muted':'Sound on';tone(600)}
+function say(t){msg=t;until=clock+2.2}
+function unit(pos,bow,health){return {x:pos,bow,hp:health,max:health,cd:0}}
+function raid(){
+ away=true;advance=true;front=178;x=99;hp=5;army=[];foes=[]
+ for(let i=0;i<s.guards+s.bows;i++){
+ let bow=i>=s.guards
+ army.push(unit(front-i*13,bow,(bow?5:s.race==='Human'?16:12)+s.level*2))
+ }
+ for(let i=0;i<3+Math.min(9,s.wins);i++)foes.push(unit(425+i*690/(3+Math.min(9,s.wins)),i%3===2,6+s.wins))
+ let keep=unit(1230,false,16+s.wins*4);keep.keep=true;foes.push(keep)
+ say('Stay behind your shields');tone(880)
+}
+function home(win){
+ away=false;x=785;shots=[]
+ if(win){s.gold+=6;s.wins++;save();say('Keep captured!  +6 gold');tone(1040)}
+ else{say('Regrouped at home • Troops restored');tone(120)}
+}
+const posts=[ [150,'Forge',5],[355,'Guard',3],[560,'Archer',3],[875,'Raid',0] ]
+function nearby(){return posts.find(([p])=>Math.abs(p-x)<76)}
+function order(){
+ if(!s)return
+ if(away){
+ if(x<65)return home(false)
+ advance=!advance;tone(360);return
+ }
+ let post=nearby()
+ if(!post)return say('Move closer to a banner')
+ let [p,name,cost]=post
+ if(!cost)return raid()
+ if(cost>s.gold)return say('Raid for more gold')
+ if(p!==150&&s.guards+s.bows>=8)return say('Warband full • Upgrade the forge')
+ s.gold-=cost
+ if(p===150)s.level++
+ else if(p===355)s.guards++
+ else s.bows++
+ save();tone(740);say(p===150?'Forge upgraded • More health and damage':name+' joined your warband')
+}
+act.onclick=order
+for(let b of [l,r]){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(b===l)left=true;else right=true}
+ b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{if(b===l)left=false;else right=false}
+}
+onblur=()=>left=right=false
+onkeydown=onkeyup=e=>{
+ let down=e.type==='keydown'
+ if(e.key==='ArrowLeft')left=down
+ if(e.key==='ArrowRight')right=down
+ if(e.code==='Space'){e.preventDefault();if(down&&!e.repeat)order()}
+}
+function move(u,p,d){u.x+=Math.sign(p-u.x)*Math.min(d,Math.abs(p-u.x))}
+function fight(dt){
+ let enemy=foes[0]
+ if(advance)front=Math.min(front+74*dt,enemy.x-27)
+ army.forEach((u,i)=>{
+ let target=front-(u.bow?85:0)-i*14
+ if(u.bow&&!army.some(a=>!a.bow))target=front-i*14
+ move(u,target,110*dt)
+ })
+ for(let friend of [true,false])for(let u of friend?army:foes){
+ if(u.keep||u.hp<=0)continue
+ let t=friend?enemy:army[0]
+ if(!friend&&x>t.x)t={x,hero:true}
+ let dist=Math.abs(u.x-t.x)
+ u.cd-=dt
+ if(dist>(u.bow?225:34)){
+ if(!friend&&dist<330)move(u,t.x,45*dt)
+ continue
+ }
+ if(u.cd>0)continue
+ u.cd=friend?(u.bow&&s.race==='Goblin'?.48:.78):1.15
+ let damage=friend?s.level+(u.bow?2:1):2
+ if(t.hero)hp-=1;else t.hp-=damage
+ shots.push({a:u.x,b:t.x,time:.22,bow:u.bow})
+ tone(u.bow?630:155)
+ }
+ army=army.filter(u=>u.hp>0);foes=foes.filter(u=>u.hp>0)
+ if(!foes.length)return home(true)
+ if(!army.length||hp<=0)return home(false)
+ if(x>front+50){hp-=dt*2;say('Exposed! Get behind the shields')}
+}
+function rect(a,b,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(a),Math.round(b),w,h)}
+function disc(a,b,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(a,b,r,0,7);ctx.fill()}
+function label(t,a,b){ctx.textAlign='center';ctx.font='bold 13px system-ui';ctx.lineWidth=4;ctx.strokeStyle='#16233b';ctx.strokeText(t,a,b);ctx.fillStyle='#fff1c1';ctx.fillText(t,a,b)}
+function actor(u,bad=false,hero=false){
+ let a=u.x,b=y-2-Math.round(Math.sin(clock*7+a)*1.6),color=bad?'#e55451':hero?'#ffd065':'#53e7ce'
+ rect(a-12,y-3,25,4,'#18253b')
+ rect(a-7,b-10,5,10,'#332540');rect(a+3,b-10,5,10,'#332540')
+ rect(a-9,b-24,18,18,color);rect(a-8,b-37,17,14,bad?'#dd9572':s?.race==='Goblin'?'#91cf69':'#efb987')
+ rect(a-9,b-39,19,7,'#34415c');rect(a+(bad?-6:4),b-31,3,4,'#241c39')
+ if(hero){for(let i=-1;i<=1;i++)rect(a+i*7-2,b-46,5,10,color);rect(a-10,b-40,21,5,color);rect(a-13,b-24,7,22,'#a13762')}
+ else if(u.bow){ctx.strokeStyle='#ffcf80';ctx.lineWidth=3;ctx.beginPath();ctx.arc(a+(bad?-9:9),b-17,12,bad?1.6:-1.6,bad?4.7:1.6);ctx.stroke()}
+ else{disc(a+(bad?-8:8),b-15,11,'#ead49d');disc(a+(bad?-8:8),b-15,8,'#374967')}
+ if(away){rect(a-11,b-54,22,4,'#281e35');rect(a-11,b-54,22*Math.max(0,u.hp/u.max),4,color)}
+}
+function tower(a,name,bad=false){
+ let h=bad?123:74
+ rect(a-40,y-h,80,h,'#48506b');rect(a-33,y-h,57,h,'#796783')
+ for(let i=0;i<6;i++)rect(a-49+i*7,y-h-i*7,98-i*14,8,bad?'#982e50':'#25516a')
+ rect(a-2,y-h-72,4,40,'#312540');rect(a+2,y-h-71,31,18,bad?'#fa5944':'#36cfbe')
+ rect(a-13,y-44,26,44,'#232039')
+ for(let i of [-1,1])rect(a+i*27-4,y-59,8,14,'#ffd278')
+ label(name,a,Math.max(113,y-h-83))
+}
+function draw(){
+ let scale=Math.min(innerHeight/370,innerWidth/355,2)
+ W=innerWidth/scale;H=innerHeight/scale
+ if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}
+ ctx.setTransform(scale,0,0,scale,0,0)
+ y=H*.69;cam=x-W*.42+(away?Math.min(W*.32,Math.max(0,front-x-W*.28)):0)
+ let sky=ctx.createLinearGradient(0,0,0,y)
+ sky.addColorStop(0,away?'#302045':'#214e77');sky.addColorStop(.71,away?'#dc646a':'#f89c87');sky.addColorStop(1,'#ffe394')
+ rect(0,0,W,H,sky);disc(W*.73,y*.45,42,'#ffdfa4')
+ for(let j=1;j<=2;j++)for(let i=0;i<W;i+=4){
+ let p=i+cam*j*.13
+ rect(i,y-60*j+Math.sin(p/53)*22+Math.sin(p/17)*7,4,180,j===2?'#735177':'#374669')
+ }
+ rect(0,y-35,W,H,'#245570')
+ for(let i=0;i<100;i++)rect((i*137+clock*9)%W,y-30+(i*53)%(H-y+30),26,2,'#68c4bd66')
+ ctx.save();ctx.translate(-cam,0)
+ let end=away?1330:960
+ rect(0,y,end,48,'#332940');rect(0,y,end,13,'#986254');rect(0,y,end,6,'#90bf68')
+ for(let i=0;i<end;i+=19)rect(i,y+38,19,Math.sin(i)*14+18,'#332940')
+ let portal=away?35:875
+ disc(portal,y-45,43,'#432865');disc(portal,y-45,36,'#ab75ff');disc(portal,y-45,31,'#282146')
+ for(let i=0;i<16;i++)disc(portal+35*Math.cos(clock+i*.4),y-45+35*Math.sin(clock+i*.4),2,'#eff')
+ label(away?'Retreat':'Raid →',portal,y-103)
+ if(away){
+ tower(1230,'Rival keep',true)
+ for(let u of foes)if(!u.keep)actor(u,true);else rect(1190,y-135,80*u.hp/u.max,6,'#ff8264')
+ army.forEach(u=>actor(u))
+ for(let z of shots){let t=1-z.time/.22;rect(z.a+(z.b-z.a)*t,y-20-(z.bow?45*Math.sin(t*Math.PI):0),12,3,'#fff2ac')}
+ }else{
+ for(let [p,n,cost] of posts)if(cost)tower(p,n+' • '+cost)
+ for(let i=0;i<(s?s.guards+s.bows:2);i++)actor({x:695-i*22,bow:i>=(s?.guards||1)})
+ }
+ actor({x,hp,max:5},false,true);ctx.restore()
+}
+function frame(ms){
+ let dt=Math.min(.05,(ms-last)/1000);last=ms;clock+=dt
+ if(s){
+ x=Math.max(25,Math.min(away?1290:925,x+(right-left)*dt*166))
+ shots=shots.filter(z=>(z.time-=dt)>0)
+ if(away)fight(dt)
+ let post=nearby()
+ stats.textContent=away?'♥ '+Math.ceil(hp)+'   ·   Troops '+army.length+'   ·   Raid '+(s.wins+1):'🪙 '+s.gold+'   ·   Guards '+s.guards+'   ·   Bows '+s.bows+'   ·   Lv '+s.level
+ hint.textContent=clock<until?msg:away?(advance?'Advancing • Hold ▶ to follow':'Holding formation • Walk left to retreat'):'You wear the crown • Recruit, then head right →'
+ act.textContent=away?(x<65?'Retreat':advance?'Hold':'Advance'):post?(post[2]?post[1]+' · '+post[2]:'Raid →'):'Move closer'
+ }
+ draw();requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
