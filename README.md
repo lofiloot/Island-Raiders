@@ -1,5 +1,7 @@
 # Island Raiders
 
+© 2026 Lo-fi Loot. All rights reserved. Personal, non-commercial play only. See the [proprietary licence](LICENSE).
+
 A single-player side-scrolling strategy game for mobile and desktop browsers. Everything runs from index.html, with original Canvas graphics and synthesized sound effects. No network calls or account required to play.
 
 Download the raw HTML file in GitHub and open it in a browser, or serve the folder over HTTP. For local development run `python -m http.server 8787 --bind 127.0.0.1` and visit http://127.0.0.1:8787/. Landscape gives the best view. Save persistence depends on browser storage and the file or site address. Keep the same address between visits. Saves include settlement progress, not mid-battle positions. The earlier prototype save is imported once if available.

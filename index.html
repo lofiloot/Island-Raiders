@@ -1,6 +1,7 @@
 <!doctype html>
 <meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- © 2026 Lo-fi Loot. All rights reserved. See the embedded licence below. -->
 <title>Island Raiders</title>
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none}
@@ -33,6 +34,17 @@ p{font-weight:400;margin:8px}
 <div id=hint></div>
 <nav><button id=l>◀</button><button id=r>▶</button><button id=build>Build</button><button id=form></button><button id=orders>Orders</button><button id=act class=gold></button></nav>
 <section id=menu hidden><article id=box></article></section>
+<template id="licence">Island Raiders — Proprietary Licence<br><br>Copyright © 2026 Lo-fi Loot. All rights reserved.<br><br>This notice covers the original, copyright-protected portions of Island
+Raiders, including its source code, artwork, text, sound effects and
+documentation, to the extent owned by Lo-fi Loot.<br><br>You may access, download and run an unmodified copy of the game for your
+own personal, non-commercial play. This includes copies made by your
+browser and local game saves.<br><br>No other permission is granted. Without prior written permission from
+Lo-fi Loot, you may not copy, modify, adapt, redistribute, republish,
+rehost, sell, sublicense or otherwise exploit the protected material,
+including by incorporating it into another game or product.<br><br>Nothing here limits rights you have under applicable law or rights
+separately granted under GitHub's Terms of Service. Third-party material,
+if any, remains subject to its own terms.<br><br>For permission requests, contact Lo-fi Loot through the GitHub account
+@lofiloot.</template>
 <script>
 const $=id=>document.getElementById(id),ctx=c.getContext('2d'),key='island-v2'
 let s,game,x=375,hp=60,clock=0,last=0,cam=0,W,H,y,scale,zoom=1,muted=false,ac,msg='',until=0,selected,actions=[]
@@ -112,10 +124,10 @@ function panel(title,body,options,back='Close'){
 box.onclick=e=>{let b=e.target.closest('[data-i]');if(b){tone(450);actions[b.dataset.i]?.()}}
 function closePanel(){menu.hidden=true;release()}
 function choose(){
- panel('Island Raiders','Choose your people. Lead from behind your shields. Only raiding brings gold.',Object.entries(races).map(([k,v])=>[k,()=>start(k),v.info]),s?'Cancel':'')
+ panel('Island Raiders','Choose your people. Lead from behind your shields. Only raiding brings gold.<small>© 2026 Lo-fi Loot · All rights reserved</small>',Object.entries(races).map(([k,v])=>[k,()=>start(k),v.info]),s?'Cancel':'')
 }
 function settings(){
- panel('Campaign',s.race+' · '+s.wins+' keeps taken · '+s.gold+' gold',[['Resume',closePanel],['How to play',help],['Sound '+(muted?'off':'on'),()=>{muted=!muted;settings()}],['Zoom −',()=>{magnify(.85);closePanel()}],['Zoom +',()=>{magnify(1.18);closePanel()}],['New campaign',()=>panel('Replace save?','Choosing another people replaces your progress.',[['Choose people',choose]])]],'')
+ panel('Campaign',s.race+' · '+s.wins+' keeps taken · '+s.gold+' gold',[['Resume',closePanel],['How to play',help],['Licence',()=>panel('Game licence',$('licence').innerHTML,[]),'© 2026 Lo-fi Loot'],['Sound '+(muted?'off':'on'),()=>{muted=!muted;settings()}],['Zoom −',()=>{magnify(.85);closePanel()}],['Zoom +',()=>{magnify(1.18);closePanel()}],['New campaign',()=>panel('Replace save?','Choosing another people replaces your progress.',[['Choose people',choose]])]],'')
 }
 function help(){
  panel('Field guide','Walk with ◀ ▶ or A / D. Shift to sprint. E or Space interacts. Pinch or scroll to zoom. Esc pauses.<br><br>Use Build (B) to buy or rearrange. Walk or tap land then Place. Visit Infantry, Range, Workshop or Forge to spend gold. Raid through the right portal. Follow your line to keep it moving. Hold Orders or tap it for commands 1–6. F changes formation. Tap a target to direct siege fire.<br><br>Break outposts to dispatch gold carriers. Protect them until they reach the portal. Take the keep for the treasury. Retreat keeps delivered gold. Fallen troops recover at home. Every third victory triggers a home defence.',[])
